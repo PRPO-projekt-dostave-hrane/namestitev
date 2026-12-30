@@ -1,0 +1,42 @@
+apiVersion: '2021-10-01'
+type: Microsoft.ContainerInstance/containerGroups
+name: placila
+location: germanywestcentral
+properties:
+  osType: Linux
+  restartPolicy: Always
+  ipAddress:
+    type: Public
+    dnsNameLabel: prpo-placila-matick1
+    ports:
+      - protocol: TCP
+        port: 8080
+  containers:
+    - name: baza
+      properties:
+        image: postgres:18
+        environmentVariables:
+          - name: POSTGRES_DB
+            value: placila
+          - name: POSTGRES_USER
+            value: placila
+          - name: POSTGRES_PASSWORD
+            secureValue: <DB_GESLO>
+        resources:
+          requests:
+            cpu: 0.5
+            memoryInGB: 0.5
+    - name: placila
+      properties:
+        image: matick1/placila:1.0.1
+        ports:
+          - port: 8080
+        environmentVariables:
+          - name: DB_URL
+            value: jdbc:postgresql://localhost:5432/placila
+          - name: DB_PASSWORD
+            secureValue: <DB_GESLO>
+        resources:
+          requests:
+            cpu: 0.5
+            memoryInGB: 1
