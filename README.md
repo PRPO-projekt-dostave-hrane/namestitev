@@ -36,4 +36,34 @@ docker compose down -v   # ustavi in izbriše podatke
 
 ## Azure Container Instances
 
-Navodila so v [aci/](aci/).
+Storitev **placila** teče v Azure Container Instances skupaj s PostgreSQL v isti skupini vsebnikov ([aci/placila.yaml](aci/placila.yaml)). Vsebnika si delita omrežje, zato plačila bazo najdejo na `localhost:5432`. Podatki niso trajni: ob ponovni namestitvi je baza prazna.
+
+Študentska naročnina dovoli le nekatere regije; uporabljena je `germanywestcentral`.
+
+### Namestitev
+
+```powershell
+az group create -n prpo-rg -l westeurope
+$env:DB_GESLO = "<geslo>"
+(Get-Content aci/placila.yaml) -replace '<DB_GESLO>', $env:DB_GESLO | Set-Content $env:TEMP\placila-aci.yaml
+az container create -g prpo-rg --file $env:TEMP\placila-aci.yaml
+```
+
+Geslo se vstavi le v začasno kopijo, v repozitoriju ga ni.
+
+### Preizkus
+
+```powershell
+az container logs -g prpo-rg -n placila --container-name placila
+```
+
+Ko dnevnik izpiše `Listening on`, je storitev na
+`http://prpo-placila-matick1.germanywestcentral.azurecontainer.io:8080/q/swagger-ui`.
+
+### Izklop in ponovni zagon
+
+```powershell
+az container stop -g prpo-rg -n placila    # ustavljena skupina ne porablja kredita
+az container start -g prpo-rg -n placila   # npr. pred zagovorom
+az group delete -n prpo-rg                 # ob koncu: izbriše vse
+```
