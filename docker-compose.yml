@@ -1,0 +1,86 @@
+services:
+  katalog-baza:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: katalog
+      POSTGRES_USER: katalog
+      POSTGRES_PASSWORD: katalog
+    volumes:
+      - katalog-podatki:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U katalog
+      interval: 3s
+      retries: 20
+
+  placila-baza:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: placila
+      POSTGRES_USER: placila
+      POSTGRES_PASSWORD: placila
+    volumes:
+      - placila-podatki:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U placila
+      interval: 3s
+      retries: 20
+
+  narocila-baza:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: narocila
+      POSTGRES_USER: narocila
+      POSTGRES_PASSWORD: narocila
+    volumes:
+      - narocila-podatki:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U narocila
+      interval: 3s
+      retries: 20
+
+  katalog:
+    image: matick1/katalog:1.0.0
+    ports:
+      - "8081:8080"
+    environment:
+      DB_URL: jdbc:postgresql://katalog-baza:5432/katalog
+      DB_PASSWORD: katalog
+      _PROD_QUARKUS_LIQUIBASE_CONTEXTS: dev
+    depends_on:
+      katalog-baza:
+        condition: service_healthy
+
+  placila:
+    image: matick1/placila:1.0.0
+    ports:
+      - "8082:8080"
+    environment:
+      DB_URL: jdbc:postgresql://placila-baza:5432/placila
+      DB_PASSWORD: placila
+      _PROD_QUARKUS_LIQUIBASE_CONTEXTS: dev
+    depends_on:
+      placila-baza:
+        condition: service_healthy
+
+  narocila:
+    image: matick1/narocila:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://narocila-baza:5432/narocila
+      DB_PASSWORD: narocila
+      KATALOG_URL: http://katalog:8080
+      PLACILA_URL: http://placila:8080
+      _PROD_QUARKUS_LIQUIBASE_CONTEXTS: dev
+    depends_on:
+      narocila-baza:
+        condition: service_healthy
+      katalog:
+        condition: service_started
+      placila:
+        condition: service_started
+
+volumes:
+  katalog-podatki:
+  placila-podatki:
+  narocila-podatki:
