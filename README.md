@@ -20,6 +20,7 @@ docker compose ps
 
 | Storitev | Naslov | Swagger UI |
 |---|---|---|
+| spletna-aplikacija | http://localhost:4200 | — |
 | narocila | http://localhost:8080 | http://localhost:8080/q/swagger-ui |
 | katalog | http://localhost:8081 | http://localhost:8081/q/swagger-ui |
 | placila | http://localhost:8082 | http://localhost:8082/q/swagger-ui |
