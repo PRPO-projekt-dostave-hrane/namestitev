@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: narocila
+  labels:
+    app: narocila
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: narocila
+  template:
+    metadata:
+      labels:
+        app: narocila
+    spec:
+      containers:
+        - name: narocila
+          image: matick1/narocila:1.0.2
+          ports:
+            - containerPort: 8080
+          env:
+            - name: BAZA_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: BAZA_HOST
+            - name: DB_URL
+              value: jdbc:postgresql://$(BAZA_HOST):5432/narocila
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: prpo-secret
+                  key: DB_PASSWORD
+            - name: _PROD_QUARKUS_LIQUIBASE_CONTEXTS
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: LIQUIBASE_CONTEXTS
+            - name: KATALOG_URL
+              value: http://katalog:8080
+            - name: PLACILA_URL
+              value: http://placila:8080
+          resources:
+            requests:
+              memory: 384Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+          # Na majhnem vozlišču se Java zaganja počasi: do 3 minute za zagon.
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: narocila
+spec:
+  selector:
+    app: narocila
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -68,3 +68,54 @@ az container stop -g prpo-rg -n placila    # ustavljena skupina ne porablja kred
 az container start -g prpo-rg -n placila   # npr. pred zagovorom
 az group delete -n prpo-rg                 # ob koncu: izbriše vse
 ```
+
+## Azure Kubernetes Service
+
+Celotna aplikacija teče v gruči AKS ([k8s/](k8s/)). Vsaka storitev ima Deployment s sondami na `/q/health/...` in Service, po katerem jo druge najdejo (`http://katalog:8080`). Javni naslov ima le `spletna-aplikacija` (Service tipa `LoadBalancer`); nginx v njej pošilja `/v1/...` storitvam znotraj gruče.
+
+PostgreSQL teče v gruči kot storitev `baza` z diskom (PVC) in tremi bazami: `katalog`, `placila`, `narocila` ([k8s/baza.yaml](k8s/baza.yaml)). Upravljana baza Azure bi bila za produkcijo boljša izbira, a je študentska naročnina v dovoljenih regijah ne ponuja v najmanjši velikosti; baza v gruči se ustavi skupaj z gručo, zato ne porablja dodatnega kredita.
+
+Gruča je v skupini `prpo-rg`, v regiji `austriaeast`, z enim vozliščem `Standard_B2s_v2` (2 vCPU, 8 GiB). Študentska naročnina dovoli le nekatere regije in velikosti, kvoto pa ima le za nekatere družine velikosti; v `germanywestcentral` se dovoljene velikosti in velikosti s kvoto ne prekrivajo, v `austriaeast` pa je `Standard_B2s_v2` dovoljen in ima kvoto. Dovoljene velikosti izpiše napaka ukaza `az aks create`, kvote pa `az vm list-usage -l <regija>`.
+
+### Priprava (enkrat)
+
+```powershell
+az provider register --namespace Microsoft.ContainerService
+```
+
+### Gruča in namestitev
+
+```powershell
+az aks create -g prpo-rg -n prpo-aks -l austriaeast `
+  --node-count 1 --node-vm-size Standard_B2s_v2 --tier free --generate-ssh-keys
+az aks get-credentials -g prpo-rg -n prpo-aks
+
+$env:DB_GESLO = "<geslo>"
+kubectl create secret generic prpo-secret --from-literal=DB_PASSWORD=$env:DB_GESLO
+kubectl apply -f k8s/
+kubectl get pods --watch
+```
+
+Storitve se lahko zaženejo pred bazo; takrat se nekajkrat znova zaženejo, dokler baza ni pripravljena. Ko so vsi podi `1/1 Running`, javni naslov izpiše:
+
+```powershell
+kubectl get service spletna-aplikacija
+```
+
+Aplikacija je na `http://<EXTERNAL-IP>`.
+
+### Iskanje napak
+
+```powershell
+kubectl describe pod <pod>        # dogodki: slika, sonde, viri
+kubectl logs <pod> --previous     # dnevnik zagona, ki je padel
+```
+
+### Izklop
+
+Gruča porablja kredit, dokler teče:
+
+```powershell
+az aks stop -g prpo-rg -n prpo-aks    # po testu
+az aks start -g prpo-rg -n prpo-aks   # npr. pred zagovorom
+```
