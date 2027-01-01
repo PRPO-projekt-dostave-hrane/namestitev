@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: katalog
+  labels:
+    app: katalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: katalog
+  template:
+    metadata:
+      labels:
+        app: katalog
+    spec:
+      containers:
+        - name: katalog
+          image: matick1/katalog:1.0.2
+          ports:
+            - containerPort: 8080
+          env:
+            - name: BAZA_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: BAZA_HOST
+            - name: DB_URL
+              value: jdbc:postgresql://$(BAZA_HOST):5432/katalog
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: prpo-secret
+                  key: DB_PASSWORD
+            - name: _PROD_QUARKUS_LIQUIBASE_CONTEXTS
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: LIQUIBASE_CONTEXTS
+          resources:
+            requests:
+              memory: 384Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+          # Na majhnem vozlišču se Java zaganja počasi: do 3 minute za zagon.
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: katalog
+spec:
+  selector:
+    app: katalog
+  ports:
+    - port: 8080
+      targetPort: 8080

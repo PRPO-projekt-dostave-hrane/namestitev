@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spletna-aplikacija
+  labels:
+    app: spletna-aplikacija
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spletna-aplikacija
+  template:
+    metadata:
+      labels:
+        app: spletna-aplikacija
+    spec:
+      containers:
+        - name: spletna-aplikacija
+          image: matick1/spletna-aplikacija:1.0.0
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 20m
+            limits:
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 20
+---
+# Edina storitev z javnim naslovom: nginx v njej pošilja /v1/... katalogu in naročilom znotraj gruče.
+apiVersion: v1
+kind: Service
+metadata:
+  name: spletna-aplikacija
+spec:
+  type: LoadBalancer
+  selector:
+    app: spletna-aplikacija
+  ports:
+    - port: 80
+      targetPort: 8080

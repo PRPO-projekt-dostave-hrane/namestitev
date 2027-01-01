@@ -1,0 +1,89 @@
+# En strežnik PostgreSQL s tremi bazami, po eno za vsako storitev.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: baza-init
+data:
+  baze.sql: |
+    CREATE DATABASE katalog;
+    CREATE DATABASE placila;
+    CREATE DATABASE narocila;
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgdata
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: baza
+  labels:
+    app: baza
+spec:
+  replicas: 1
+  # Disk ReadWriteOnce lahko hkrati priklopi le en pod, zato stari pod ugasnemo pred novim.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: baza
+  template:
+    metadata:
+      labels:
+        app: baza
+    spec:
+      containers:
+        - name: baza
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: prpo-config
+                  key: DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: prpo-secret
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: podatki
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "prpo"]
+            periodSeconds: 5
+      volumes:
+        - name: podatki
+          persistentVolumeClaim:
+            claimName: pgdata
+        - name: init
+          configMap:
+            name: baza-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: baza
+spec:
+  selector:
+    app: baza
+  ports:
+    - port: 5432
+      targetPort: 5432

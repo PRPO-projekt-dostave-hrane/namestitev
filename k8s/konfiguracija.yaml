@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prpo-config
+data:
+  # PostgreSQL teče v gruči kot storitev "baza" (baza.yaml).
+  BAZA_HOST: baza
+  DB_USER: prpo
+  # Naloži testne restavracije, jedi in naročila, da je aplikacijo mogoče takoj preizkusiti.
+  LIQUIBASE_CONTEXTS: dev
